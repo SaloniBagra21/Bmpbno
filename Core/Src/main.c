@@ -130,7 +130,7 @@ int main(void)
   /* USER CODE BEGIN WHILE */
 	  bno = BNO_ReadAll();
 	  bmp = BMP_ReadAll();
-	  HAL_Delay(3000); // update rate
+	  HAL_Delay(300); // update rate
 
 //	  bno_id = I2C_Read8((0x28 << 1), 0x00);   // BNO055 chip ID reg
 //	  bmp_id = I2C_Read8((0x77 << 1), 0xD0);   // BMP chip ID reg

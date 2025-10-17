@@ -111,6 +111,46 @@ void BMP_Init(void)
     HAL_I2C_Master_Transmit(&hi2c1, BMP_ADDR, ctrl_meas, 2, 100);
 }
 
+//BMPData BMP_ReadAll(void)
+//{
+//    BMPData bmp;
+//    uint8_t raw[6];
+//    HAL_I2C_Mem_Read(&hi2c1, BMP_ADDR, 0xF7, 1, raw, 6, 100);
+//
+//    int32_t adc_P = ((int32_t)raw[0] << 12) | ((int32_t)raw[1] << 4) | (raw[2] >> 4);
+//    int32_t adc_T = ((int32_t)raw[3] << 12) | ((int32_t)raw[4] << 4) | (raw[5] >> 4);
+//
+//    int32_t var1 = ((((adc_T >> 3) - ((int32_t)dig_T1 << 1))) * ((int32_t)dig_T2)) >> 11;
+//    int32_t var2 = (((((adc_T >> 4) - ((int32_t)dig_T1)) * ((adc_T >> 4) - ((int32_t)dig_T1))) >> 12) * ((int32_t)dig_T3)) >> 14;
+//    t_fine = var1 + var2;
+//    bmp.temperature = (t_fine * 5 + 128) >> 8;
+//    bmp.temperature /= 100.0f;
+//
+//    int64_t var1p, var2p, p;
+//    var1p = ((int64_t)t_fine) - 128000;
+//    var2p = var1p * var1p * (int64_t)dig_P6;
+//    var2p += ((var1p * (int64_t)dig_P5) << 17);
+//    var2p += (((int64_t)dig_P4) << 35);
+//    var1p = ((var1p * var1p * (int64_t)dig_P3) >> 8) + ((var1p * (int64_t)dig_P2) << 12);
+//    var1p = (((((int64_t)1) << 47) + var1p)) * ((int64_t)dig_P1) >> 33;
+//
+//    if (var1p == 0) {
+//        bmp.pressure = 0;
+//        bmp.altitude = 0;
+//        return bmp;
+//    }
+//
+//    p = 1048576 - adc_P;
+//    p = (((p << 31) - var2p) * 3125) / var1p;
+//    var1p = (((int64_t)dig_P9) * (p >> 13) * (p >> 13)) >> 25;
+//    var2p = (((int64_t)dig_P8) * p) >> 19;
+//    p = ((p + var1p + var2p) >> 8) + (((int64_t)dig_P7) << 4);
+//    bmp.pressure = p / 25600.0f;
+//
+//    bmp.altitude = 44330.0f * (1.0f - powf(bmp.pressure / 1013.25f, 0.1903f));
+//
+//    return bmp;
+//}
 BMPData BMP_ReadAll(void)
 {
     BMPData bmp;
@@ -120,12 +160,14 @@ BMPData BMP_ReadAll(void)
     int32_t adc_P = ((int32_t)raw[0] << 12) | ((int32_t)raw[1] << 4) | (raw[2] >> 4);
     int32_t adc_T = ((int32_t)raw[3] << 12) | ((int32_t)raw[4] << 4) | (raw[5] >> 4);
 
+    // ----- Temperature compensation -----
     int32_t var1 = ((((adc_T >> 3) - ((int32_t)dig_T1 << 1))) * ((int32_t)dig_T2)) >> 11;
     int32_t var2 = (((((adc_T >> 4) - ((int32_t)dig_T1)) * ((adc_T >> 4) - ((int32_t)dig_T1))) >> 12) * ((int32_t)dig_T3)) >> 14;
     t_fine = var1 + var2;
     bmp.temperature = (t_fine * 5 + 128) >> 8;
     bmp.temperature /= 100.0f;
 
+    // ----- Pressure compensation -----
     int64_t var1p, var2p, p;
     var1p = ((int64_t)t_fine) - 128000;
     var2p = var1p * var1p * (int64_t)dig_P6;
@@ -147,7 +189,17 @@ BMPData BMP_ReadAll(void)
     p = ((p + var1p + var2p) >> 8) + (((int64_t)dig_P7) << 4);
     bmp.pressure = p / 25600.0f;
 
-    bmp.altitude = 44330.0f * (1.0f - powf(bmp.pressure / 1013.25f, 0.1903f));
+    // ----- Calibration section -----
+    // Your sensor reads ~24 hPa too low in Manipal (~986 hPa vs expected ~1010 hPa)
+    const float PRESSURE_OFFSET = 24.0f;       // hPa
+    bmp.pressure += PRESSURE_OFFSET;
+
+    // Optionally compute sea-level reference once for accurate altitude
+    const float LOCAL_ALTITUDE_M = 73.0f;      // actual altitude of Manipal
+    float seaLevel_hPa = bmp.pressure / powf(1.0f - (LOCAL_ALTITUDE_M / 44330.0f), 5.255f);
+
+    // Corrected altitude calculation
+    bmp.altitude = 44330.0f * (1.0f - powf(bmp.pressure / seaLevel_hPa, 0.1903f));
 
     return bmp;
 }

@@ -4,4 +4,4 @@
 ../Core/Src/Bno.c:96:17:read16	40	static
 ../Core/Src/Bno.c:101:16:readS16	16	static
 ../Core/Src/Bno.c:103:6:BMP_Init	24	static
-../Core/Src/Bno.c:114:9:BMP_ReadAll	400	static
+../Core/Src/Bno.c:154:9:BMP_ReadAll	424	static
